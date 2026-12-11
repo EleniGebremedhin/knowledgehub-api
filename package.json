@@ -1,0 +1,23 @@
+
+{
+  "name": "knowledgehub-api",
+  "version": "1.0.0",
+  "description": "A RESTful Question & Answer Platform API built with Node.js, Express.js, PostgreSQL, and Prisma.",
+  "main": "src/server.js",
+  "type": "module",
+  "scripts": {
+    "start": "node src/server.js",
+    "dev": "nodemon src/server.js"
+  },
+  "dependencies": {
+    "cors": "^2.8.5",
+    "dotenv": "^17.2.3",
+    "express": "^5.2.1",
+    "express-rate-limit": "^8.2.1",
+    "helmet": "^8.1.0",
+    "zod": "^4.1.13"
+  },
+  "devDependencies": {
+    "nodemon": "^3.1.14"
+  }
+}
