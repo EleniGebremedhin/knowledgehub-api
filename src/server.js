@@ -8,6 +8,7 @@ import authRoutes from "./routes/authRoutes.js";
 import { notFound, errorHandler } from "./middleware/errorMiddleware.js";
 import userRoutes from "./routes/userRoutes.js";
 import questionRoutes from "./routes/questionRoutes.js";
+import tagRoutes from "./routes/tagRoutes.js";
 
 const app = express();
 
@@ -37,6 +38,7 @@ app.get("/api/health", async (req, res) => {
 app.use("/api/auth", authRoutes);
 app.use("/api/users", userRoutes);
 app.use("/api/v1/questions", questionRoutes);
+app.use("/api/v1/tags", tagRoutes);
 
 app.use(notFound);
 app.use(errorHandler);
