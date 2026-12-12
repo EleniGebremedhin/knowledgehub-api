@@ -7,6 +7,7 @@ import prisma from "./config/db.js";
 import authRoutes from "./routes/authRoutes.js";
 import { notFound, errorHandler } from "./middleware/errorMiddleware.js";
 import userRoutes from "./routes/userRoutes.js";
+import questionRoutes from "./routes/questionRoutes.js";
 
 const app = express();
 
@@ -35,6 +36,7 @@ app.get("/api/health", async (req, res) => {
 
 app.use("/api/auth", authRoutes);
 app.use("/api/users", userRoutes);
+app.use("/api/v1/questions", questionRoutes);
 
 app.use(notFound);
 app.use(errorHandler);
