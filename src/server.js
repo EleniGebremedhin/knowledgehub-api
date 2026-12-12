@@ -1,28 +1,38 @@
-
 import "dotenv/config";
 import express from "express";
+import cors from "cors";
+import helmet from "helmet";
+import { rateLimit } from "express-rate-limit";
 import prisma from "./config/db.js";
+import { notFound, errorHandler } from "./middleware/errorMiddleware.js";
 
 const app = express();
 
+app.use(helmet());
+app.use(cors());
 app.use(express.json());
 
-app.get("/api/health", async (req, res) => {
-  try {
-    await prisma.$queryRaw`SELECT 1`;
-
-    res.status(200).json({
-      status: "success",
-      message: "KnowledgeHub API is running",
-      database: "connected",
-    });
-  } catch (error) {
-    res.status(500).json({
-      status: "error",
-      message: "Database connection failed",
-    });
-  }
+const apiLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  limit: 100,
+  standardHeaders: "draft-8",
+  legacyHeaders: false,
 });
+
+app.use("/api", apiLimiter);
+
+app.get("/api/health", async (req, res) => {
+  await prisma.$queryRaw`SELECT 1`;
+
+  res.status(200).json({
+    status: "success",
+    message: "KnowledgeHub API is running",
+    database: "connected",
+  });
+});
+
+app.use(notFound);
+app.use(errorHandler);
 
 const PORT = process.env.PORT || 5000;
 
