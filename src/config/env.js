@@ -17,7 +17,9 @@ const envSchema = z.object({
   SMTP_SECURE: z.string().transform((value) => value === "true").default("false"),
   SMTP_USER: z.string().optional(),
   SMTP_PASSWORD: z.string().optional(),
-  SMTP_FROM: z.string().default("KnowledgeHub <no-reply@example.com>")
+  SMTP_FROM: z.string().default("KnowledgeHub <no-reply@example.com>"),
+RESEND_API_KEY: z.string().optional(),
+RESEND_FROM: z.string().optional()
 });
 
 const parsed = envSchema.safeParse(process.env);
