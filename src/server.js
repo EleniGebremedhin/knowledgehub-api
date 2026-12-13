@@ -9,12 +9,16 @@ import { notFound, errorHandler } from "./middleware/errorMiddleware.js";
 import userRoutes from "./routes/userRoutes.js";
 import questionRoutes from "./routes/questionRoutes.js";
 import tagRoutes from "./routes/tagRoutes.js";
+import swaggerUi from "swagger-ui-express";
+import swaggerSpec from "./config/swagger.js";
 
 const app = express();
 
 app.use(helmet());
 app.use(cors());
 app.use(express.json());
+
+app.use("/api-docs", swaggerUi.serve, swaggerUi.setup(swaggerSpec));
 
 const apiLimiter = rateLimit({
   windowMs: 15 * 60 * 1000,
@@ -25,6 +29,16 @@ const apiLimiter = rateLimit({
 
 app.use("/api", apiLimiter);
 
+/**
+ * @swagger
+ * /api/health:
+ *   get:
+ *     summary: Check API and database health
+ *     tags: [Health]
+ *     responses:
+ *       200:
+ *         description: API and database are running
+ */
 app.get("/api/health", async (req, res) => {
   await prisma.$queryRaw`SELECT 1`;
 
