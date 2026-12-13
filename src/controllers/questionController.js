@@ -39,6 +39,21 @@ const questionDetails = {
   },
 };
 
+const validateQuestionId = (id, res) => {
+  const validation = z.string().uuid().safeParse(id);
+
+  if (!validation.success) {
+    res.status(400).json({
+      status: "error",
+      message: "Invalid question ID",
+    });
+
+    return null;
+  }
+
+  return validation.data;
+};
+
 export const createQuestion = async (req, res, next) => {
   const validation = createQuestionSchema.safeParse(req.body);
 
@@ -100,9 +115,12 @@ export const getQuestions = async (req, res, next) => {
 };
 
 export const getQuestionById = async (req, res, next) => {
+  const questionId = validateQuestionId(req.params.id, res);
+
+  if (!questionId) return;
   try {
     const question = await prisma.question.findUnique({
-      where: { id: req.params.id },
+      where: { id: questionId },
       include: questionDetails,
     });
 
@@ -132,10 +150,13 @@ export const updateQuestion = async (req, res, next) => {
       errors: validation.error.issues,
     });
   }
+  const questionId = validateQuestionId(req.params.id, res);
+
+  if (!questionId) return;
 
   try {
     const existingQuestion = await prisma.question.findUnique({
-      where: { id: req.params.id },
+      where: { id: questionId },
     });
 
     if (!existingQuestion) {
@@ -174,7 +195,7 @@ export const updateQuestion = async (req, res, next) => {
     }
 
     const question = await prisma.question.update({
-      where: { id: req.params.id },
+      where: { id: questionId },
       data: updateData,
       include: questionDetails,
     });
@@ -190,9 +211,12 @@ export const updateQuestion = async (req, res, next) => {
 };
 
 export const deleteQuestion = async (req, res, next) => {
+  const questionId = validateQuestionId(req.params.id, res);
+
+  if (!questionId) return;
   try {
     const question = await prisma.question.findUnique({
-      where: { id: req.params.id },
+      where: { id: questionId },
     });
 
     if (!question) {
@@ -210,7 +234,7 @@ export const deleteQuestion = async (req, res, next) => {
     }
 
     await prisma.question.delete({
-      where: { id: req.params.id },
+      where: { id: questionId },
     });
 
     res.status(200).json({
