@@ -1,202 +1,454 @@
+
 # KnowledgeHub API
 
-A REST API for a question-and-answer platform using Node.js, Express, PostgreSQL, and Prisma.
+A RESTful question-and-answer platform API built with Node.js, Express, PostgreSQL, and Prisma.
 
-## Project status and team boundary
+The API supports user authentication, questions, answers, comments, voting, reputation management, reports, and administrative operations.
 
-The starter repository contained no application or Student A implementation. This project provides the shared database schema, API foundation, and Student B functionality. It deliberately does not implement registration, login, profile, question creation, or question-tag assignment endpoints. Those remain Student A's responsibility. Student B's endpoints use a shared JWT middleware that reads and validates the user against PostgreSQL.
+## Features
 
-Student A can connect their existing registration and question creation services to:
+- User registration and login with JWT authentication
+- Password hashing with bcrypt
+- User profile viewing and updating
+- Profile image upload using Cloudinary
+- Question creation, listing, searching, updating, and deletion
+- Question tags
+- Answer creation, editing, deletion, and acceptance
+- Comments on questions and answers
+- Upvotes and downvotes
+- Automatic reputation updates
+- Report submission and administrative review
+- Admin user management and content moderation
+- Email verification and notification services
+- Request validation using Zod
+- API documentation using Swagger/OpenAPI
+- Security headers, CORS, and API rate limiting
+- Automated tests, including an end-to-end API workflow
 
-- `sendVerificationForUser(user)` from `src/services/email.service.js` after creating a user. It stores a hash and emails the raw verification token; do not return that token in an API response.
-- `awardQuestionAsked(tx, userId, questionId)` from `src/services/reputation.service.js` inside the same Prisma transaction that creates a question.
-- `authenticate` from `src/middleware/auth.js` for protected routes. JWT subject may be `sub`, `userId`, or `id`; the middleware does not trust role claims and loads the role from the database.
+## Technology Stack
 
-## Project structure
+| Technology | Purpose |
+|---|---|
+| Node.js | JavaScript runtime |
+| Express 4 | REST API framework |
+| PostgreSQL | Relational database |
+| Prisma 6 | ORM and database migrations |
+| JWT | Authentication |
+| bcryptjs | Password hashing |
+| Zod | Request validation |
+| Supertest | HTTP integration testing |
+| Node.js Test Runner | Automated tests |
+| Swagger UI | API documentation |
+| Resend / Nodemailer | Email delivery |
+| Cloudinary | Profile image storage |
+
+## Project Structure
 
 ```text
 knowledgehub-api/
 ├── prisma/
 │   ├── migrations/
-│   │   ├── 20261211100000_init/migration.sql
-│   │   └── migration_lock.toml
 │   └── schema.prisma
 ├── src/
-│   ├── app.js
-│   ├── server.js
-│   ├── config/{env.js,prisma.js}
+│   ├── config/
 │   ├── controllers/
-│   ├── docs/openapi.js
+│   ├── docs/
 │   ├── middleware/
 │   ├── routes/
 │   ├── services/
 │   ├── utils/
-│   └── validation/
-├── test/{api.test.js,unit.test.js}
+│   ├── validation/
+│   ├── app.js
+│   └── server.js
+├── test/
+│   ├── api.test.js
+│   ├── unit.test.js
+│   └── workflow.test.js
 ├── .env.example
 ├── package.json
 └── README.md
 ```
 
-## Database design
+## Requirements
 
-The complete schema is in [`prisma/schema.prisma`](prisma/schema.prisma). Models use UUID primary keys and map camelCase Prisma fields to snake_case PostgreSQL columns.
+- Node.js 20 or later
+- npm
+- PostgreSQL
+- Git
 
-| Model                                                | Purpose and relationships                                                                                                                                                         |
-| ---------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `User`                                               | Account, role, verification/block state, and reputation. Owns questions, answers, comments, votes, reports, tokens, and reputation events.                                        |
-| `Question`                                           | Belongs to its author; has answers, comments, votes, reports, and tags.                                                                                                           |
-| `Answer`                                             | Belongs to a user and question; has comments, votes, and reports. PostgreSQL has a partial unique index so a question can have at most one accepted answer.                       |
-| `Comment`                                            | Belongs to its author and exactly one question or answer. A database check constraint enforces the exclusive target.                                                              |
-| `Vote`                                               | Belongs to its voter and exactly one question or answer. Unique constraints prevent a voter from voting twice on the same target; a database check enforces the exclusive target. |
-| `Tag` / `QuestionTag`                                | Many-to-many question/tag relation through a composite primary key.                                                                                                               |
-| `Report`                                             | Filed by a user, optionally about a user and/or content. At least one target is required by a database check.                                                                     |
-| `EmailVerification`, `PasswordReset`, `RefreshToken` | User-owned token records with expiry and cascade deletion. Verification tokens are stored hashed by the integration helper.                                                       |
-| `ReputationEvent`                                    | Idempotency ledger for reputation changes, so retries and vote changes do not double count.                                                                                       |
+## Installation and Setup
 
-Deleting a user or parent content cascades to dependent records; reports about deleted users set `about_user_id` to null. The initial migration adds PostgreSQL checks not representable in the Prisma schema language.
+### 1. Clone the repository
 
-Reputation rules: question `+5`, answer `+10`, received upvote `+2`, received downvote `-1`, accepted answer `+15`. Vote changes adjust the existing ledger event by the difference; changing an accepted answer moves the acceptance points in a database transaction.
-
-## API endpoints
-
-Base URL: `http://localhost:3000/api/v1`. Protected endpoints require `Authorization: Bearer <access-token>`.
-
-| Method        | Path                                         | Access / behavior                               |
-| ------------- | -------------------------------------------- | ----------------------------------------------- |
-| POST          | `/auth/register`                             | Public; create account, send verification email |
-| POST          | `/auth/login`                                | Public; authenticate and return JWT             |
-| POST          | `/auth/logout`                               | Authenticated; revoke refresh token(s)          |
-| GET           | `/auth/me`                                   | Authenticated; current user                     |
-| GET, PATCH    | `/users/profile`                             | Authenticated; view/update profile              |
-| PATCH         | `/users/profile/image`                       | Authenticated; upload profile image             |
-| GET           | `/questions`                                 | Public; search, pagination, sorting             |
-| POST          | `/questions`                                 | Authenticated; create question with tags        |
-| GET           | `/questions/:id`                             | Public; question, counts, tags                  |
-| PATCH, DELETE | `/questions/:id`                             | Owner only; update/delete question              |
-| GET           | `/tags`, `/tags/:id`                         | Public; list tags or view tag with questions    |
-| GET, POST     | `/questions/:id/answers`                     | List / authenticated answer creation            |
-| GET           | `/answers/:answerId`                         | Public                                          |
-| PATCH, DELETE | `/answers/:answerId`                         | Owner only                                      |
-| PATCH         | `/answers/:answerId/accept`                  | Question owner only; moves prior acceptance     |
-| GET, POST     | `/questions/:id/comments`                    | List / authenticated comment creation           |
-| GET, POST     | `/answers/:id/comments`                      | List / authenticated comment creation           |
-| PATCH, DELETE | `/comments/:commentId`                       | Owner only                                      |
-| POST          | `/questions/:id/vote`                        | Authenticated upvote/downvote; repeat to change |
-| POST          | `/answers/:id/vote`                          | Authenticated upvote/downvote; repeat to change |
-| POST          | `/reports`                                   | Authenticated; file a report                    |
-| GET           | `/admin/users`                               | Admin; paginated user list                      |
-| DELETE        | `/admin/users/:id`                           | Admin                                           |
-| PATCH         | `/admin/users/:id/block`                     | Admin                                           |
-| PATCH         | `/admin/users/:id/unblock`                   | Admin                                           |
-| DELETE        | `/admin/questions/:id`                       | Admin                                           |
-| DELETE        | `/admin/answers/:answerId`                   | Admin                                           |
-| DELETE        | `/admin/comments/:commentId`                 | Admin                                           |
-| GET           | `/admin/statistics`                          | Admin                                           |
-| GET, PATCH    | `/admin/reports`, `/admin/reports/:reportId` | Admin; view and update report status            |
-| GET, POST     | `/admin/tags`                                | Admin; list/create tags                         |
-| PATCH, DELETE | `/admin/tags/:tagId`                         | Admin; rename/delete tags                       |
-
-API documentation is available at `http://localhost:3000/api-docs`; the OpenAPI JSON is at `/openapi.json`.
-
-Question listing accepts `search`, `page`, `limit` (maximum 100), and `sort` (`newest`, `popular`, `unanswered`). Search matches title/description. Response:
-
-```json
-{
-  "data": [],
-  "pagination": { "page": 1, "limit": 10, "total": 45, "totalPages": 5 }
-}
+```bash
+git clone https://github.com/EleniGebremedhin/knowledgehub-api.git
+cd knowledgehub-api
 ```
 
-## Environment variables
+### 2. Install dependencies
 
-Copy `.env.example` to `.env` and set values for your machine:
+```bash
+npm install
+```
 
-| Variable                                                              |  Required | Purpose                                          |
-| --------------------------------------------------------------------- | --------: | ------------------------------------------------ |
-| `NODE_ENV`                                                            |        No | `development`, `test`, or `production`           |
-| `PORT`                                                                |        No | HTTP port; defaults to `3000`                    |
-| `DATABASE_URL`                                                        |       Yes | PostgreSQL connection string                     |
-| `JWT_SECRET`                                                          |       Yes | Shared JWT signing secret; minimum 32 characters |
-| `JWT_EXPIRES_IN`                                                      |        No | Shared auth configuration default (`1d`)         |
-| `CLIENT_ORIGIN`                                                       |        No | CORS allowed origin                              |
-| `API_BASE_URL`                                                        |        No | Public API URL for integrations                  |
-| `EMAIL_VERIFICATION_URL`                                              |        No | Frontend verification page                       |
-| `SMTP_HOST`, `SMTP_PORT`, `SMTP_SECURE`, `SMTP_USER`, `SMTP_PASSWORD` | For email | SMTP transport configuration                     |
-| `SMTP_FROM`                                                           |        No | Sender display address                           |
-| `RESEND_API_KEY`, `RESEND_FROM`                                       | For email | Resend API key and sender address                |
-| `CLOUDINARY_CLOUD_NAME`, `CLOUDINARY_API_KEY`, `CLOUDINARY_API_SECRET`| For upload| Cloudinary credentials for profile images        |
+### 3. Configure environment variables
 
-Email-dependent actions log a delivery error and do not roll back an already completed answer or acceptance if SMTP is unavailable. SMTP credentials are never included in API responses. The service logs a warning if it is not configured.
-
-## Install, migrate, and run
+Copy the example environment file:
 
 PowerShell:
 
 ```powershell
 Copy-Item .env.example .env
-# Edit .env and create the PostgreSQL database first.
-npm install
+```
+
+Open `.env` and configure your local values.
+
+```env
+NODE_ENV=development
+PORT=3000
+
+DATABASE_URL="postgresql://postgres:YOUR_PASSWORD@localhost:5432/knowledgehub_final_db?schema=public"
+
+JWT_SECRET=replace-with-a-long-random-secret
+JWT_EXPIRES_IN=1d
+
+CLIENT_ORIGIN=http://localhost:5173
+API_BASE_URL=http://localhost:3000
+
+SMTP_HOST=
+SMTP_PORT=587
+SMTP_SECURE=false
+SMTP_USER=
+SMTP_PASSWORD=
+SMTP_FROM=KnowledgeHub <no-reply@example.com>
+
+RESEND_API_KEY=
+RESEND_FROM=KnowledgeHub <onboarding@resend.dev>
+
+CLOUDINARY_CLOUD_NAME=
+CLOUDINARY_API_KEY=
+CLOUDINARY_API_SECRET=
+```
+
+Replace `YOUR_PASSWORD` with your local PostgreSQL password. Use a strong JWT secret of at least 32 characters.
+
+Never commit your `.env` file or expose database credentials and API keys.
+
+### 4. Create the PostgreSQL database
+
+Create a PostgreSQL database named:
+
+```text
+knowledgehub_final_db
+```
+
+The database must exist before running migrations.
+
+### 5. Generate Prisma Client
+
+```bash
 npm run prisma:generate
+```
+
+### 6. Apply database migrations
+
+```bash
 npm run prisma:deploy
+```
+
+This applies the committed migrations to your database.
+
+### 7. Start the application
+
+Development mode:
+
+```bash
+npm run dev
+```
+
+Production mode:
+
+```bash
 npm start
 ```
 
-For development, use `npm run dev`. To create a migration after editing the Prisma schema, run `npm run prisma:migrate -- --name <migration-name>`, then commit the generated migration. For an empty database during local development, `npx prisma migrate dev` applies all committed migrations and generates the client.
+The API runs at:
 
-## Postman request examples and feature checks
-
-Set Postman variables `baseUrl=http://localhost:3000/api/v1`, `token=<valid Student A JWT>`, and IDs copied from your database. For protected requests use Bearer Token auth with `{{token}}`.
-
-Create an answer — `POST {{baseUrl}}/questions/{{questionId}}/answers`:
-
-```json
-{ "content": "Use a signed JWT and validate its claims on the server." }
+```text
+http://localhost:3000
 ```
 
-Then verify owner restrictions and read/update/delete:
+## API Documentation
 
-- `GET {{baseUrl}}/questions/{{questionId}}/answers`
-- `GET {{baseUrl}}/answers/{{answerId}}`
-- `PATCH {{baseUrl}}/answers/{{answerId}}` with `{"content":"Updated answer"}` as the owner (expect 200); repeat as another user (expect 403).
-- `DELETE {{baseUrl}}/answers/{{answerId}}` as the owner (expect 204); repeat after deletion (expect 404).
+Swagger UI:
 
-Accept an answer — `PATCH {{baseUrl}}/answers/{{answerId}}/accept` as the question owner (expect 200 and +15 reputation for the answer author). Accept a different answer to that same question and verify the first answer becomes unaccepted and the +15 moves to the new author. A non-owner should receive 403.
-
-Comments:
-
-- `POST {{baseUrl}}/questions/{{questionId}}/comments` or `POST {{baseUrl}}/answers/{{answerId}}/comments` with `{"content":"Helpful detail."}`.
-- `GET` the corresponding comments path; edit with `PATCH {{baseUrl}}/comments/{{commentId}}`; delete with `DELETE` as owner (or use `/admin/comments/{{commentId}}` as admin).
-
-Voting — `POST {{baseUrl}}/questions/{{questionId}}/vote` (use `/answers/{{answerId}}/vote` for answers):
-
-```json
-{ "voteType": "UPVOTE" }
+```text
+http://localhost:3000/api-docs
 ```
 
-The response contains the vote and `counts` (`upvotes`, `downvotes`, `score`). Submit `{"voteType":"DOWNVOTE"}` again as the same voter to change the vote and check the recipient's reputation reflects `-1`, not both the old `+2` and new `-1`. Voting on your own content returns 403.
+OpenAPI JSON:
 
-Search and listing examples:
+```text
+http://localhost:3000/openapi.json
+```
 
-- `GET {{baseUrl}}/questions?search=jwt&page=1&limit=10&sort=newest`
-- `GET {{baseUrl}}/questions?page=2&limit=5&sort=popular`
-- `GET {{baseUrl}}/questions?sort=unanswered`
+Health check:
 
-Check `pagination.total` and `totalPages`, matching title/description search, newest ordering, popular vote ordering, and that unanswered results have no answers.
+```text
+http://localhost:3000/health
+```
 
-Admin examples (use an ADMIN user's token):
+A successful health check returns:
 
-- `GET {{baseUrl}}/admin/users?page=1&limit=10`
-- `PATCH {{baseUrl}}/admin/users/{{userId}}/block`, then `/unblock`
-- `GET {{baseUrl}}/admin/statistics`
-- `POST {{baseUrl}}/admin/tags` with `{"name":"postgresql"}`, then test `GET`, rename with `PATCH`, and remove with `DELETE`.
-- `POST {{baseUrl}}/reports` with `{"questionId":"<uuid>","reason":"Contains inappropriate content"}`; review via `GET {{baseUrl}}/admin/reports?status=PENDING`, then update `PATCH {{baseUrl}}/admin/reports/{{reportId}}` with `{"status":"RESOLVED"}`.
-- Verify non-admins receive 403 from `/admin/*`; test admin removal of content via `DELETE /admin/questions/{{questionId}}` or `/admin/answers/{{answerId}}`.
+```json
+{
+  "status": "ok"
+}
+```
 
-## Tests
+## API Endpoints
 
-Run the local automated checks with `npm test`. They cover pagination calculation, Zod query/vote validation, health, unauthenticated access, and OpenAPI availability without requiring a database. The Postman scenarios above cover answer CRUD, acceptance/reputation, comments, voting/vote changes, admin/report operations, and search/pagination/sorting against a migrated PostgreSQL database.
+Base URL:
 
-## Known integration boundary
+```text
+http://localhost:3000/api/v1
+```
 
-The repository did not contain Student A's authentication, registration, profile, question-writing, or tag-assignment code, so these are not claimed as implemented. Registration email and question-creation reputation are exposed as service hooks for Student A. The provided JWT middleware expects the same `JWT_SECRET` and a user identifier in `sub`, `userId`, or `id`.
+Protected endpoints require a valid JWT access token in the request header:
+
+```text
+Authorization: Bearer <access-token>
+```
+
+### Authentication
+
+| Method | Endpoint | Access |
+|---|---|---|
+| POST | `/auth/register` | Public |
+| POST | `/auth/login` | Public |
+| POST | `/auth/logout` | Authenticated |
+| GET | `/auth/me` | Authenticated |
+
+### Users
+
+| Method | Endpoint | Access |
+|---|---|---|
+| GET | `/users/profile` | Authenticated |
+| PATCH | `/users/profile` | Authenticated |
+| PATCH | `/users/profile/image` | Authenticated |
+
+Profile image upload uses multipart form data with the field name `image`.
+
+### Questions
+
+| Method | Endpoint | Access |
+|---|---|---|
+| GET | `/questions` | Public |
+| GET | `/questions/:id` | Public |
+| POST | `/questions` | Authenticated |
+| PATCH | `/questions/:id` | Question owner |
+| DELETE | `/questions/:id` | Question owner |
+
+Question listing supports search, pagination, and sorting.
+
+Example:
+
+```text
+GET /api/v1/questions?search=javascript&page=1&limit=10&sort=newest
+```
+
+Supported sorting options:
+
+- `newest`
+- `popular`
+- `unanswered`
+
+### Tags
+
+| Method | Endpoint | Access |
+|---|---|---|
+| GET | `/tags` | Public |
+| GET | `/tags/:id` | Public |
+
+### Answers
+
+| Method | Endpoint | Access |
+|---|---|---|
+| POST | `/questions/:id/answers` | Authenticated |
+| GET | `/questions/:id/answers` | Public |
+| GET | `/answers/:answerId` | Public |
+| PATCH | `/answers/:answerId` | Answer owner |
+| DELETE | `/answers/:answerId` | Answer owner |
+| PATCH | `/answers/:answerId/accept` | Question owner |
+
+### Comments
+
+| Method | Endpoint | Access |
+|---|---|---|
+| POST | `/questions/:id/comments` | Authenticated |
+| GET | `/questions/:id/comments` | Public |
+| POST | `/answers/:id/comments` | Authenticated |
+| GET | `/answers/:id/comments` | Public |
+| PATCH | `/comments/:commentId` | Comment owner |
+| DELETE | `/comments/:commentId` | Comment owner |
+
+### Votes
+
+| Method | Endpoint | Access |
+|---|---|---|
+| POST | `/questions/:id/vote` | Authenticated |
+| POST | `/answers/:id/vote` | Authenticated |
+
+Supported vote types:
+
+- `UPVOTE`
+- `DOWNVOTE`
+
+A user can change their vote by submitting another vote for the same content. Users cannot vote on their own content.
+
+### Reports
+
+| Method | Endpoint | Access |
+|---|---|---|
+| POST | `/reports` | Authenticated |
+
+Users can report questions, answers, comments, or other users.
+
+### Administration
+
+All administrative endpoints require an authenticated user with the `ADMIN` role.
+
+| Method | Endpoint |
+|---|---|
+| GET | `/admin/users` |
+| DELETE | `/admin/users/:id` |
+| PATCH | `/admin/users/:id/block` |
+| PATCH | `/admin/users/:id/unblock` |
+| DELETE | `/admin/questions/:id` |
+| DELETE | `/admin/answers/:answerId` |
+| DELETE | `/admin/comments/:commentId` |
+| GET | `/admin/statistics` |
+| GET | `/admin/reports` |
+| PATCH | `/admin/reports/:reportId` |
+| GET | `/admin/tags` |
+| POST | `/admin/tags` |
+| PATCH | `/admin/tags/:tagId` |
+| DELETE | `/admin/tags/:tagId` |
+
+## Reputation System
+
+The API maintains user reputation through recorded reputation events.
+
+| Action | Reputation |
+|---|---:|
+| Asking a question | +5 |
+| Writing an answer | +10 |
+| Receiving an upvote | +2 |
+| Receiving a downvote | -1 |
+| Having an answer accepted | +15 |
+
+Reputation changes are managed through database transactions and an event ledger to prevent duplicate point calculations.
+
+Changing a vote adjusts the existing reputation event rather than counting both votes. Accepting a different answer transfers the acceptance points to the new answer owner.
+
+## Database Design
+
+The Prisma schema is located at:
+
+```text
+prisma/schema.prisma
+```
+
+Main models include:
+
+- `User`
+- `Question`
+- `Answer`
+- `Comment`
+- `Vote`
+- `Tag`
+- `QuestionTag`
+- `Report`
+- `EmailVerification`
+- `PasswordReset`
+- `RefreshToken`
+- `ReputationEvent`
+
+The database uses UUID identifiers, relational constraints, indexes, and migrations.
+
+## Environment Variables
+
+| Variable | Purpose |
+|---|---|
+| `NODE_ENV` | Application environment |
+| `PORT` | Server port |
+| `DATABASE_URL` | PostgreSQL connection string |
+| `JWT_SECRET` | JWT signing secret |
+| `JWT_EXPIRES_IN` | JWT expiration setting |
+| `CLIENT_ORIGIN` | Allowed frontend origin |
+| `API_BASE_URL` | Public API base URL |
+| `SMTP_HOST` | SMTP server |
+| `SMTP_PORT` | SMTP port |
+| `SMTP_SECURE` | SMTP secure connection setting |
+| `SMTP_USER` | SMTP username |
+| `SMTP_PASSWORD` | SMTP password |
+| `SMTP_FROM` | Email sender address |
+| `RESEND_API_KEY` | Resend API key |
+| `RESEND_FROM` | Resend sender address |
+| `CLOUDINARY_CLOUD_NAME` | Cloudinary account name |
+| `CLOUDINARY_API_KEY` | Cloudinary API key |
+| `CLOUDINARY_API_SECRET` | Cloudinary API secret |
+
+Email and Cloudinary services require their respective credentials. Without email configuration, email delivery will not work, although the API's non-email operations can still be tested.
+
+## Running Tests
+
+Run the automated test suite:
+
+```bash
+npm test
+```
+
+The tests use Node.js's built-in test runner and Supertest.
+
+The suite includes:
+
+- Health endpoint checks
+- Authentication middleware checks
+- Protected route checks
+- API documentation checks
+- Pagination and query validation
+- Vote validation
+- Reputation calculation and idempotency
+- Registration and profile validation
+- Question creation validation
+- End-to-end API workflow
+
+### Integration test database
+
+The end-to-end workflow test uses a real PostgreSQL database and is explicitly guarded to run only when the database name is `knowledgehub_final_db`.
+
+Make sure your `.env` points to that dedicated test database before running `npm test`.
+
+The workflow test creates temporary users and related records, then removes the test users after completion.
+
+Do not use a production database for automated tests.
+
+## Security
+
+The application includes:
+
+- JWT authentication
+- Role-based authorization
+- Password hashing
+- Request validation
+- Helmet security headers
+- CORS configuration
+- API rate limiting
+- Database-backed user authorization
+- Ownership checks for user content
+- Environment-based secret configuration
+
+## License
+
+This project is currently maintained as an academic software engineering project.
