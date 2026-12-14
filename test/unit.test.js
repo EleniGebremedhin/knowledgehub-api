@@ -6,6 +6,8 @@ const assert = require("node:assert/strict");
 const { paginationFromQuery, paginationMeta } = require("../src/utils/pagination");
 const questionSchema = require("../src/validation/questions");
 const voteSchema = require("../src/validation/votes");
+const authSchema = require("../src/validation/auth");
+const userSchema = require("../src/validation/users");
 const { syncEvent } = require("../src/services/reputation.service");
 
 test("pagination calculates offsets and response metadata", () => {
@@ -126,4 +128,46 @@ test("answer and question reputation can be removed without double counting", as
 
   assert.equal(scores.get("user-1"), 0);
   assert.equal(scores.get("user-2"), 0);
+});
+
+test("auth registration normalizes email and rejects short passwords", () => {
+  const valid = authSchema.register.safeParse({
+    body: { name: "Eleni", email: "  Eleni@Example.com ", password: "password123" },
+    params: {},
+    query: {}
+  });
+  assert.equal(valid.success, true);
+  assert.equal(valid.data.body.email, "eleni@example.com");
+
+  const invalid = authSchema.register.safeParse({
+    body: { name: "Eleni", email: "eleni@example.com", password: "short" },
+    params: {},
+    query: {}
+  });
+  assert.equal(invalid.success, false);
+});
+
+test("user profile update requires at least one field", () => {
+  const empty = userSchema.updateProfile.safeParse({ body: {}, params: {}, query: {} });
+  const valid = userSchema.updateProfile.safeParse({
+    body: { bio: "Backend developer" },
+    params: {},
+    query: {}
+  });
+  assert.equal(empty.success, false);
+  assert.equal(valid.success, true);
+});
+
+test("question creation normalizes and deduplicates tags", () => {
+  const valid = questionSchema.create.safeParse({
+    body: {
+      title: "How does JWT work in Express?",
+      description: "Looking for best practices on JWT middleware.",
+      tags: ["NodeJS", "jwt", "nodejs"]
+    },
+    params: {},
+    query: {}
+  });
+  assert.equal(valid.success, true);
+  assert.deepEqual(valid.data.body.tags, ["nodejs", "jwt"]);
 });

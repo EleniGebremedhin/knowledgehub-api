@@ -3,6 +3,30 @@ const HttpError = require("../utils/http-error");
 const reputation = require("./reputation.service");
 const { paginationFromQuery, paginationMeta } = require("../utils/pagination");
 
+const questionInclude = {
+  author: { select: { id: true, name: true, profileImage: true } },
+  tags: { include: { tag: true } },
+  _count: { select: { answers: true, votes: true, comments: true } }
+};
+
+function formatQuestion(question) {
+  return {
+    ...question,
+    tags: question.tags.map((entry) => entry.tag)
+  };
+}
+
+function buildTagWrites(tags) {
+  return tags.map((name) => ({
+    tag: {
+      connectOrCreate: {
+        where: { name },
+        create: { name }
+      }
+    }
+  }));
+}
+
 async function list(query) {
   const { page, limit, skip } = paginationFromQuery(query);
   const where = {
@@ -77,6 +101,65 @@ async function getById(questionId) {
   };
 }
 
+async function create(userId, { title, description, tags }) {
+  const question = await prisma.question.create({
+    data: {
+      title,
+      description,
+      userId,
+      tags: { create: buildTagWrites(tags) }
+    },
+    include: questionInclude
+  });
+  return {
+    ...formatQuestion(question),
+    voteCounts: { upvotes: 0, downvotes: 0 }
+  };
+}
+
+async function update(questionId, userId, { title, description, tags }) {
+  const existing = await prisma.question.findUnique({
+    where: { id: questionId },
+    select: { id: true, userId: true }
+  });
+  if (!existing) throw new HttpError(404, "Question not found");
+  if (existing.userId !== userId) {
+    throw new HttpError(403, "You can only update your own questions");
+  }
+
+  const data = {};
+  if (title !== undefined) data.title = title;
+  if (description !== undefined) data.description = description;
+  if (tags !== undefined) {
+    data.tags = {
+      deleteMany: {},
+      create: buildTagWrites(tags)
+    };
+  }
+
+  const question = await prisma.question.update({
+    where: { id: questionId },
+    data,
+    include: questionInclude
+  });
+  return {
+    ...formatQuestion(question),
+    voteCounts: await getVoteCounts(questionId)
+  };
+}
+
+async function remove(questionId, userId) {
+  const existing = await prisma.question.findUnique({
+    where: { id: questionId },
+    select: { id: true, userId: true }
+  });
+  if (!existing) throw new HttpError(404, "Question not found");
+  if (existing.userId !== userId) {
+    throw new HttpError(403, "You can only delete your own questions");
+  }
+  await removeByAdmin(questionId);
+}
+
 async function getVoteCounts(questionId) {
   const counts = await prisma.vote.groupBy({
     by: ["voteType"],
@@ -113,4 +196,4 @@ async function removeByAdmin(questionId) {
   });
 }
 
-module.exports = { list, getById, getVoteCounts, removeByAdmin };
+module.exports = { list, getById, create, update, remove, getVoteCounts, removeByAdmin };

@@ -36,6 +36,40 @@ module.exports = {
       bearerAuth: { type: "http", scheme: "bearer", bearerFormat: "JWT" }
     },
     schemas: {
+      RegisterInput: {
+        type: "object",
+        required: ["name", "email", "password"],
+        properties: {
+          name: { type: "string", minLength: 2, maxLength: 100 },
+          email: { type: "string", format: "email" },
+          password: { type: "string", minLength: 8, maxLength: 72 }
+        }
+      },
+      LoginInput: {
+        type: "object",
+        required: ["email", "password"],
+        properties: {
+          email: { type: "string", format: "email" },
+          password: { type: "string" }
+        }
+      },
+      ProfileUpdateInput: {
+        type: "object",
+        properties: {
+          name: { type: "string", minLength: 2, maxLength: 100 },
+          bio: { type: "string", maxLength: 500, nullable: true },
+          profileImage: { type: "string", format: "uri", nullable: true }
+        }
+      },
+      QuestionInput: {
+        type: "object",
+        required: ["title", "description", "tags"],
+        properties: {
+          title: { type: "string", minLength: 5, maxLength: 200 },
+          description: { type: "string", minLength: 10, maxLength: 10000 },
+          tags: { type: "array", items: { type: "string" }, minItems: 1, maxItems: 5 }
+        }
+      },
       AnswerInput: { type: "object", required: ["content"], properties: { content: { type: "string", minLength: 1, maxLength: 20000 } } },
       CommentInput: { type: "object", required: ["content"], properties: { content: { type: "string", minLength: 1, maxLength: 5000 } } },
       VoteInput: { type: "object", required: ["voteType"], properties: { voteType: { type: "string", enum: ["UPVOTE", "DOWNVOTE"] } } },
@@ -43,10 +77,66 @@ module.exports = {
     }
   },
   tags: [
-    { name: "Questions" }, { name: "Answers" }, { name: "Comments" }, { name: "Votes" },
+    { name: "Auth" }, { name: "Users" }, { name: "Questions" }, { name: "Tags" },
+    { name: "Answers" }, { name: "Comments" }, { name: "Votes" },
     { name: "Reports" }, { name: "Admin" }
   ],
   paths: {
+    "/auth/register": {
+      post: {
+        tags: ["Auth"],
+        summary: "Register a new user",
+        requestBody: jsonBody({ $ref: "#/components/schemas/RegisterInput" }),
+        responses: { 201: response("Account created"), 400: response("Invalid input"), 409: response("Email already exists") }
+      }
+    },
+    "/auth/login": {
+      post: {
+        tags: ["Auth"],
+        summary: "Authenticate and obtain a JWT token",
+        requestBody: jsonBody({ $ref: "#/components/schemas/LoginInput" }),
+        responses: { 200: response("Login succeeded"), 401: response("Invalid credentials"), 403: response("Account blocked") }
+      }
+    },
+    "/auth/logout": {
+      post: {
+        tags: ["Auth"],
+        summary: "Revoke refresh token(s)",
+        security: [{ bearerAuth: [] }],
+        responses: { 200: response("Logged out"), 401: response("Authentication required") }
+      }
+    },
+    "/auth/me": {
+      get: {
+        tags: ["Auth"],
+        summary: "Get the currently authenticated user",
+        security: [{ bearerAuth: [] }],
+        responses: { 200: response("Current user"), 401: response("Authentication required") }
+      }
+    },
+    "/users/profile": {
+      get: {
+        tags: ["Users"],
+        summary: "Get the current user's profile",
+        security: [{ bearerAuth: [] }],
+        responses: { 200: response("Profile retrieved"), 401: response("Authentication required") }
+      },
+      patch: {
+        tags: ["Users"],
+        summary: "Update the current user's profile",
+        security: [{ bearerAuth: [] }],
+        requestBody: jsonBody({ $ref: "#/components/schemas/ProfileUpdateInput" }),
+        responses: { 200: response("Profile updated"), 400: response("Invalid input") }
+      }
+    },
+    "/users/profile/image": {
+      patch: {
+        tags: ["Users"],
+        summary: "Upload a profile image to Cloudinary",
+        security: [{ bearerAuth: [] }],
+        responses: { 200: response("Profile image updated"), 400: response("Invalid image"), 413: response("Image exceeds 5 MB") }
+      }
+    },
     "/questions": {
       get: {
         tags: ["Questions"],
@@ -58,12 +148,44 @@ module.exports = {
           { name: "sort", in: "query", schema: { type: "string", enum: ["newest", "popular", "unanswered"], default: "newest" } }
         ],
         responses: { 200: response("Question data and pagination metadata") }
+      },
+      post: {
+        tags: ["Questions"],
+        summary: "Create a question with tags",
+        security: [{ bearerAuth: [] }],
+        requestBody: jsonBody({ $ref: "#/components/schemas/QuestionInput" }),
+        responses: { 201: response("Question created"), 400: response("Invalid input"), 401: response("Authentication required") }
       }
     },
     "/questions/{id}": {
       get: {
         tags: ["Questions"], summary: "Get a question", parameters: [idParameter("id")],
         responses: { 200: response("Question found"), 404: response("Question not found") }
+      },
+      patch: {
+        tags: ["Questions"], summary: "Update your own question", security: [{ bearerAuth: [] }],
+        parameters: [idParameter("id")], requestBody: jsonBody({ $ref: "#/components/schemas/QuestionInput" }),
+        responses: { 200: response("Question updated"), 403: response("Not the question owner"), 404: response("Question not found") }
+      },
+      delete: {
+        tags: ["Questions"], summary: "Delete your own question", security: [{ bearerAuth: [] }],
+        parameters: [idParameter("id")],
+        responses: { 204: response("Question deleted"), 403: response("Not the question owner"), 404: response("Question not found") }
+      }
+    },
+    "/tags": {
+      get: {
+        tags: ["Tags"],
+        summary: "List all tags with question counts",
+        responses: { 200: response("Tags retrieved") }
+      }
+    },
+    "/tags/{id}": {
+      get: {
+        tags: ["Tags"],
+        summary: "Get a tag and its associated questions",
+        parameters: [idParameter("id")],
+        responses: { 200: response("Tag retrieved"), 404: response("Tag not found") }
       }
     },
     "/questions/{id}/answers": {

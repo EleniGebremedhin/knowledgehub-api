@@ -22,6 +22,29 @@ test("answer creation requires the shared JWT authentication middleware", async 
 test("OpenAPI document is served", async () => {
   const response = await request(app).get("/openapi.json");
   assert.equal(response.status, 200);
+  assert.ok(response.body.paths["/auth/register"]);
+  assert.ok(response.body.paths["/users/profile"]);
+  assert.ok(response.body.paths["/tags"]);
   assert.ok(response.body.paths["/answers/{answerId}/accept"]);
   assert.ok(response.body.paths["/admin/reports"]);
+});
+
+test("protected auth, user, and question write endpoints require JWT", async () => {
+  const meRes = await request(app).get("/api/v1/auth/me");
+  assert.equal(meRes.status, 401);
+
+  const profileRes = await request(app).get("/api/v1/users/profile");
+  assert.equal(profileRes.status, 401);
+
+  const createQuestionRes = await request(app)
+    .post("/api/v1/questions")
+    .send({ title: "Test question", description: "Detailed description here", tags: ["nodejs"] });
+  assert.equal(createQuestionRes.status, 401);
+});
+
+test("legacy unversioned /api/auth and /api/users prefixes are not mounted", async () => {
+  const authRes = await request(app).post("/api/auth/login").send({});
+  const usersRes = await request(app).get("/api/users/profile");
+  assert.equal(authRes.status, 404);
+  assert.equal(usersRes.status, 404);
 });

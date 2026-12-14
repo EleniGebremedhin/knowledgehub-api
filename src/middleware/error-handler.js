@@ -7,6 +7,14 @@ module.exports = (error, req, res, next) => {
     return res.status(error.status).json({ error: error.message });
   }
 
+  if (error.name === "MulterError") {
+    const status = error.code === "LIMIT_FILE_SIZE" ? 413 : 400;
+    const message = error.code === "LIMIT_FILE_SIZE"
+      ? "Image must not exceed 5 MB"
+      : error.message;
+    return res.status(status).json({ error: message });
+  }
+
   if (error.code === "P2002") {
     return res.status(409).json({ error: "A record with these values already exists" });
   }

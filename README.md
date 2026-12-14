@@ -64,8 +64,17 @@ Base URL: `http://localhost:3000/api/v1`. Protected endpoints require `Authoriza
 
 | Method        | Path                                         | Access / behavior                               |
 | ------------- | -------------------------------------------- | ----------------------------------------------- |
+| POST          | `/auth/register`                             | Public; create account, send verification email |
+| POST          | `/auth/login`                                | Public; authenticate and return JWT             |
+| POST          | `/auth/logout`                               | Authenticated; revoke refresh token(s)          |
+| GET           | `/auth/me`                                   | Authenticated; current user                     |
+| GET, PATCH    | `/users/profile`                             | Authenticated; view/update profile              |
+| PATCH         | `/users/profile/image`                       | Authenticated; upload profile image             |
 | GET           | `/questions`                                 | Public; search, pagination, sorting             |
+| POST          | `/questions`                                 | Authenticated; create question with tags        |
 | GET           | `/questions/:id`                             | Public; question, counts, tags                  |
+| PATCH, DELETE | `/questions/:id`                             | Owner only; update/delete question              |
+| GET           | `/tags`, `/tags/:id`                         | Public; list tags or view tag with questions    |
 | GET, POST     | `/questions/:id/answers`                     | List / authenticated answer creation            |
 | GET           | `/answers/:answerId`                         | Public                                          |
 | PATCH, DELETE | `/answers/:answerId`                         | Owner only                                      |
@@ -115,6 +124,8 @@ Copy `.env.example` to `.env` and set values for your machine:
 | `EMAIL_VERIFICATION_URL`                                              |        No | Frontend verification page                       |
 | `SMTP_HOST`, `SMTP_PORT`, `SMTP_SECURE`, `SMTP_USER`, `SMTP_PASSWORD` | For email | SMTP transport configuration                     |
 | `SMTP_FROM`                                                           |        No | Sender display address                           |
+| `RESEND_API_KEY`, `RESEND_FROM`                                       | For email | Resend API key and sender address                |
+| `CLOUDINARY_CLOUD_NAME`, `CLOUDINARY_API_KEY`, `CLOUDINARY_API_SECRET`| For upload| Cloudinary credentials for profile images        |
 
 Email-dependent actions log a delivery error and do not roll back an already completed answer or acceptance if SMTP is unavailable. SMTP credentials are never included in API responses. The service logs a warning if it is not configured.
 
