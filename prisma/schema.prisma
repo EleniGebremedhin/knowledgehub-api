@@ -1,0 +1,227 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum Role {
+  USER
+  ADMIN
+  MODERATOR
+}
+
+enum VoteType {
+  UPVOTE
+  DOWNVOTE
+}
+
+enum ReportStatus {
+  PENDING
+  REVIEWED
+  RESOLVED
+  DISMISSED
+}
+
+model User {
+  id                 String              @id @default(uuid()) @db.Uuid
+  name               String
+  email              String              @unique
+  password           String
+  bio                String?
+  profileImage       String?             @map("profile_image")
+  role               Role                @default(USER)
+  reputation         Int                 @default(0)
+  isVerified         Boolean             @default(false) @map("is_verified")
+  isBlocked          Boolean             @default(false) @map("is_blocked")
+  createdAt          DateTime            @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt          DateTime            @updatedAt @map("updated_at") @db.Timestamptz(6)
+  questions          Question[]
+  answers            Answer[]
+  comments           Comment[]
+  votes              Vote[]
+  reportsFiled       Report[]            @relation("ReportsFiled")
+  reportsAbout       Report[]            @relation("ReportsAbout")
+  emailVerifications EmailVerification[]
+  passwordResets     PasswordReset[]
+  refreshTokens      RefreshToken[]
+  reputationEvents   ReputationEvent[]
+
+  @@index([role])
+  @@index([isBlocked])
+  @@map("users")
+}
+
+model Question {
+  id          String        @id @default(uuid()) @db.Uuid
+  title       String
+  description String
+  userId      String        @map("user_id") @db.Uuid
+  views       Int           @default(0)
+  createdAt   DateTime      @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt   DateTime      @updatedAt @map("updated_at") @db.Timestamptz(6)
+  author      User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  answers     Answer[]
+  comments    Comment[]
+  votes       Vote[]
+  tags        QuestionTag[]
+  reports     Report[]
+
+  @@index([userId])
+  @@index([createdAt])
+  @@map("questions")
+}
+
+model Answer {
+  id         String    @id @default(uuid()) @db.Uuid
+  content    String
+  userId     String    @map("user_id") @db.Uuid
+  questionId String    @map("question_id") @db.Uuid
+  isAccepted Boolean   @default(false) @map("is_accepted")
+  createdAt  DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt  DateTime  @updatedAt @map("updated_at") @db.Timestamptz(6)
+  author     User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  question   Question  @relation(fields: [questionId], references: [id], onDelete: Cascade)
+  comments   Comment[]
+  votes      Vote[]
+  reports    Report[]
+
+  @@index([userId])
+  @@index([questionId, createdAt])
+  @@map("answers")
+}
+
+model Comment {
+  id         String    @id @default(uuid()) @db.Uuid
+  content    String
+  userId     String    @map("user_id") @db.Uuid
+  questionId String?   @map("question_id") @db.Uuid
+  answerId   String?   @map("answer_id") @db.Uuid
+  createdAt  DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt  DateTime  @updatedAt @map("updated_at") @db.Timestamptz(6)
+  author     User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  question   Question? @relation(fields: [questionId], references: [id], onDelete: Cascade)
+  answer     Answer?   @relation(fields: [answerId], references: [id], onDelete: Cascade)
+  reports    Report[]
+
+  @@index([userId])
+  @@index([questionId, createdAt])
+  @@index([answerId, createdAt])
+  @@map("comments")
+}
+
+model Vote {
+  id              String           @id @default(uuid()) @db.Uuid
+  userId          String           @map("user_id") @db.Uuid
+  questionId      String?          @map("question_id") @db.Uuid
+  answerId        String?          @map("answer_id") @db.Uuid
+  voteType        VoteType         @map("vote_type")
+  createdAt       DateTime         @default(now()) @map("created_at") @db.Timestamptz(6)
+  user            User             @relation(fields: [userId], references: [id], onDelete: Cascade)
+  question        Question?        @relation(fields: [questionId], references: [id], onDelete: Cascade)
+  answer          Answer?          @relation(fields: [answerId], references: [id], onDelete: Cascade)
+  reputationEvent ReputationEvent?
+
+  @@unique([userId, questionId])
+  @@unique([userId, answerId])
+  @@index([questionId, voteType])
+  @@index([answerId, voteType])
+  @@map("votes")
+}
+
+model Tag {
+  id        String        @id @default(uuid()) @db.Uuid
+  name      String        @unique
+  createdAt DateTime      @default(now()) @map("created_at") @db.Timestamptz(6)
+  questions QuestionTag[]
+
+  @@map("tags")
+}
+
+model QuestionTag {
+  questionId String   @map("question_id") @db.Uuid
+  tagId      String   @map("tag_id") @db.Uuid
+  question   Question @relation(fields: [questionId], references: [id], onDelete: Cascade)
+  tag        Tag      @relation(fields: [tagId], references: [id], onDelete: Cascade)
+
+  @@id([questionId, tagId])
+  @@index([tagId])
+  @@map("question_tags")
+}
+
+model Report {
+  id            String       @id @default(uuid()) @db.Uuid
+  filedByUserId String       @map("filed_by_user_id") @db.Uuid
+  aboutUserId   String?      @map("about_user_id") @db.Uuid
+  questionId    String?      @map("question_id") @db.Uuid
+  answerId      String?      @map("answer_id") @db.Uuid
+  commentId     String?      @map("comment_id") @db.Uuid
+  reason        String
+  status        ReportStatus @default(PENDING)
+  createdAt     DateTime     @default(now()) @map("created_at") @db.Timestamptz(6)
+  filedBy       User         @relation("ReportsFiled", fields: [filedByUserId], references: [id], onDelete: Cascade)
+  aboutUser     User?        @relation("ReportsAbout", fields: [aboutUserId], references: [id], onDelete: SetNull)
+  question      Question?    @relation(fields: [questionId], references: [id], onDelete: Cascade)
+  answer        Answer?      @relation(fields: [answerId], references: [id], onDelete: Cascade)
+  comment       Comment?     @relation(fields: [commentId], references: [id], onDelete: Cascade)
+
+  @@index([status, createdAt])
+  @@index([filedByUserId])
+  @@map("reports")
+}
+
+model EmailVerification {
+  id        String   @id @default(uuid()) @db.Uuid
+  userId    String   @map("user_id") @db.Uuid
+  token     String   @unique
+  expiresAt DateTime @map("expires_at") @db.Timestamptz(6)
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([expiresAt])
+  @@map("email_verifications")
+}
+
+model PasswordReset {
+  id        String   @id @default(uuid()) @db.Uuid
+  userId    String   @map("user_id") @db.Uuid
+  token     String   @unique
+  expiresAt DateTime @map("expires_at") @db.Timestamptz(6)
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([expiresAt])
+  @@map("password_resets")
+}
+
+model RefreshToken {
+  id        String    @id @default(uuid()) @db.Uuid
+  userId    String    @map("user_id") @db.Uuid
+  token     String    @unique
+  expiresAt DateTime  @map("expires_at") @db.Timestamptz(6)
+  revokedAt DateTime? @map("revoked_at") @db.Timestamptz(6)
+  createdAt DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([expiresAt])
+  @@map("refresh_tokens")
+}
+
+model ReputationEvent {
+  id        String   @id @default(uuid()) @db.Uuid
+  userId    String   @map("user_id") @db.Uuid
+  sourceKey String   @unique @map("source_key")
+  points    Int
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  vote      Vote?    @relation(fields: [voteId], references: [id], onDelete: Cascade)
+  voteId    String?  @unique @map("vote_id") @db.Uuid
+
+  @@index([userId, createdAt])
+  @@map("reputation_events")
+}

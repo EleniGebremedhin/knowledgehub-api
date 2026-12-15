@@ -1,23 +1,39 @@
-
 {
   "name": "knowledgehub-api",
   "version": "1.0.0",
-  "description": "A RESTful Question & Answer Platform API built with Node.js, Express.js, PostgreSQL, and Prisma.",
+  "private": true,
+  "description": "REST API for the KnowledgeHub question and answer platform",
   "main": "src/server.js",
-  "type": "module",
+  "engines": {
+    "node": ">=20"
+  },
   "scripts": {
     "start": "node src/server.js",
-    "dev": "nodemon src/server.js"
+    "dev": "nodemon src/server.js",
+    "prisma:generate": "prisma generate",
+    "prisma:migrate": "prisma migrate dev",
+    "prisma:deploy": "prisma migrate deploy",
+    "test": "node --test"
   },
   "dependencies": {
+    "@prisma/client": "^6.19.0",
+    "bcryptjs": "^2.4.3",
+    "cloudinary": "^2.11.0",
     "cors": "^2.8.5",
-    "dotenv": "^17.2.3",
-    "express": "^5.2.1",
-    "express-rate-limit": "^8.2.1",
+    "dotenv": "^16.6.1",
+    "express": "^4.22.3",
+    "express-rate-limit": "^7.5.1",
     "helmet": "^8.1.0",
-    "zod": "^4.1.13"
+    "jsonwebtoken": "^9.0.2",
+    "multer": "^2.5.0",
+    "nodemailer": "^10.6.6",
+    "resend": "^6.44.0",
+    "swagger-ui-express": "^5.0.1",
+    "zod": "^4.6.7"
   },
   "devDependencies": {
-    "nodemon": "^3.1.14"
+    "nodemon": "^3.1.10",
+    "prisma": "^6.19.0",
+    "supertest": "^7.3.2"
   }
 }
