@@ -1,4 +1,3 @@
-
 # KnowledgeHub API
 
 A RESTful question-and-answer platform API built with Node.js, Express, PostgreSQL, and Prisma.
@@ -27,20 +26,20 @@ The API supports user authentication, questions, answers, comments, voting, repu
 
 ## Technology Stack
 
-| Technology | Purpose |
-|---|---|
-| Node.js | JavaScript runtime |
-| Express 4 | REST API framework |
-| PostgreSQL | Relational database |
-| Prisma 6 | ORM and database migrations |
-| JWT | Authentication |
-| bcryptjs | Password hashing |
-| Zod | Request validation |
-| Supertest | HTTP integration testing |
-| Node.js Test Runner | Automated tests |
-| Swagger UI | API documentation |
-| Resend / Nodemailer | Email delivery |
-| Cloudinary | Profile image storage |
+| Technology          | Purpose                     |
+| ------------------- | --------------------------- |
+| Node.js             | JavaScript runtime          |
+| Express 4           | REST API framework          |
+| PostgreSQL          | Relational database         |
+| Prisma 6            | ORM and database migrations |
+| JWT                 | Authentication              |
+| bcryptjs            | Password hashing            |
+| Zod                 | Request validation          |
+| Supertest           | HTTP integration testing    |
+| Node.js Test Runner | Automated tests             |
+| Swagger UI          | API documentation           |
+| Resend / Nodemailer | Email delivery              |
+| Cloudinary          | Profile image storage       |
 
 ## Project Structure
 
@@ -222,31 +221,31 @@ Authorization: Bearer <access-token>
 
 ### Authentication
 
-| Method | Endpoint | Access |
-|---|---|---|
-| POST | `/auth/register` | Public |
-| POST | `/auth/login` | Public |
-| POST | `/auth/logout` | Authenticated |
-| GET | `/auth/me` | Authenticated |
+| Method | Endpoint         | Access        |
+| ------ | ---------------- | ------------- |
+| POST   | `/auth/register` | Public        |
+| POST   | `/auth/login`    | Public        |
+| POST   | `/auth/logout`   | Authenticated |
+| GET    | `/auth/me`       | Authenticated |
 
 ### Users
 
-| Method | Endpoint | Access |
-|---|---|---|
-| GET | `/users/profile` | Authenticated |
-| PATCH | `/users/profile` | Authenticated |
-| PATCH | `/users/profile/image` | Authenticated |
+| Method | Endpoint               | Access        |
+| ------ | ---------------------- | ------------- |
+| GET    | `/users/profile`       | Authenticated |
+| PATCH  | `/users/profile`       | Authenticated |
+| PATCH  | `/users/profile/image` | Authenticated |
 
 Profile image upload uses multipart form data with the field name `image`.
 
 ### Questions
 
-| Method | Endpoint | Access |
-|---|---|---|
-| GET | `/questions` | Public |
-| GET | `/questions/:id` | Public |
-| POST | `/questions` | Authenticated |
-| PATCH | `/questions/:id` | Question owner |
+| Method | Endpoint         | Access         |
+| ------ | ---------------- | -------------- |
+| GET    | `/questions`     | Public         |
+| GET    | `/questions/:id` | Public         |
+| POST   | `/questions`     | Authenticated  |
+| PATCH  | `/questions/:id` | Question owner |
 | DELETE | `/questions/:id` | Question owner |
 
 Question listing supports search, pagination, and sorting.
@@ -265,39 +264,39 @@ Supported sorting options:
 
 ### Tags
 
-| Method | Endpoint | Access |
-|---|---|---|
-| GET | `/tags` | Public |
-| GET | `/tags/:id` | Public |
+| Method | Endpoint    | Access |
+| ------ | ----------- | ------ |
+| GET    | `/tags`     | Public |
+| GET    | `/tags/:id` | Public |
 
 ### Answers
 
-| Method | Endpoint | Access |
-|---|---|---|
-| POST | `/questions/:id/answers` | Authenticated |
-| GET | `/questions/:id/answers` | Public |
-| GET | `/answers/:answerId` | Public |
-| PATCH | `/answers/:answerId` | Answer owner |
-| DELETE | `/answers/:answerId` | Answer owner |
-| PATCH | `/answers/:answerId/accept` | Question owner |
+| Method | Endpoint                    | Access         |
+| ------ | --------------------------- | -------------- |
+| POST   | `/questions/:id/answers`    | Authenticated  |
+| GET    | `/questions/:id/answers`    | Public         |
+| GET    | `/answers/:answerId`        | Public         |
+| PATCH  | `/answers/:answerId`        | Answer owner   |
+| DELETE | `/answers/:answerId`        | Answer owner   |
+| PATCH  | `/answers/:answerId/accept` | Question owner |
 
 ### Comments
 
-| Method | Endpoint | Access |
-|---|---|---|
-| POST | `/questions/:id/comments` | Authenticated |
-| GET | `/questions/:id/comments` | Public |
-| POST | `/answers/:id/comments` | Authenticated |
-| GET | `/answers/:id/comments` | Public |
-| PATCH | `/comments/:commentId` | Comment owner |
-| DELETE | `/comments/:commentId` | Comment owner |
+| Method | Endpoint                  | Access        |
+| ------ | ------------------------- | ------------- |
+| POST   | `/questions/:id/comments` | Authenticated |
+| GET    | `/questions/:id/comments` | Public        |
+| POST   | `/answers/:id/comments`   | Authenticated |
+| GET    | `/answers/:id/comments`   | Public        |
+| PATCH  | `/comments/:commentId`    | Comment owner |
+| DELETE | `/comments/:commentId`    | Comment owner |
 
 ### Votes
 
-| Method | Endpoint | Access |
-|---|---|---|
-| POST | `/questions/:id/vote` | Authenticated |
-| POST | `/answers/:id/vote` | Authenticated |
+| Method | Endpoint              | Access        |
+| ------ | --------------------- | ------------- |
+| POST   | `/questions/:id/vote` | Authenticated |
+| POST   | `/answers/:id/vote`   | Authenticated |
 
 Supported vote types:
 
@@ -308,9 +307,9 @@ A user can change their vote by submitting another vote for the same content. Us
 
 ### Reports
 
-| Method | Endpoint | Access |
-|---|---|---|
-| POST | `/reports` | Authenticated |
+| Method | Endpoint   | Access        |
+| ------ | ---------- | ------------- |
+| POST   | `/reports` | Authenticated |
 
 Users can report questions, answers, comments, or other users.
 
@@ -318,34 +317,34 @@ Users can report questions, answers, comments, or other users.
 
 All administrative endpoints require an authenticated user with the `ADMIN` role.
 
-| Method | Endpoint |
-|---|---|
-| GET | `/admin/users` |
-| DELETE | `/admin/users/:id` |
-| PATCH | `/admin/users/:id/block` |
-| PATCH | `/admin/users/:id/unblock` |
-| DELETE | `/admin/questions/:id` |
-| DELETE | `/admin/answers/:answerId` |
+| Method | Endpoint                     |
+| ------ | ---------------------------- |
+| GET    | `/admin/users`               |
+| DELETE | `/admin/users/:id`           |
+| PATCH  | `/admin/users/:id/block`     |
+| PATCH  | `/admin/users/:id/unblock`   |
+| DELETE | `/admin/questions/:id`       |
+| DELETE | `/admin/answers/:answerId`   |
 | DELETE | `/admin/comments/:commentId` |
-| GET | `/admin/statistics` |
-| GET | `/admin/reports` |
-| PATCH | `/admin/reports/:reportId` |
-| GET | `/admin/tags` |
-| POST | `/admin/tags` |
-| PATCH | `/admin/tags/:tagId` |
-| DELETE | `/admin/tags/:tagId` |
+| GET    | `/admin/statistics`          |
+| GET    | `/admin/reports`             |
+| PATCH  | `/admin/reports/:reportId`   |
+| GET    | `/admin/tags`                |
+| POST   | `/admin/tags`                |
+| PATCH  | `/admin/tags/:tagId`         |
+| DELETE | `/admin/tags/:tagId`         |
 
 ## Reputation System
 
 The API maintains user reputation through recorded reputation events.
 
-| Action | Reputation |
-|---|---:|
-| Asking a question | +5 |
-| Writing an answer | +10 |
-| Receiving an upvote | +2 |
-| Receiving a downvote | -1 |
-| Having an answer accepted | +15 |
+| Action                    | Reputation |
+| ------------------------- | ---------: |
+| Asking a question         |         +5 |
+| Writing an answer         |        +10 |
+| Receiving an upvote       |         +2 |
+| Receiving a downvote      |         -1 |
+| Having an answer accepted |        +15 |
 
 Reputation changes are managed through database transactions and an event ledger to prevent duplicate point calculations.
 
@@ -378,26 +377,26 @@ The database uses UUID identifiers, relational constraints, indexes, and migrati
 
 ## Environment Variables
 
-| Variable | Purpose |
-|---|---|
-| `NODE_ENV` | Application environment |
-| `PORT` | Server port |
-| `DATABASE_URL` | PostgreSQL connection string |
-| `JWT_SECRET` | JWT signing secret |
-| `JWT_EXPIRES_IN` | JWT expiration setting |
-| `CLIENT_ORIGIN` | Allowed frontend origin |
-| `API_BASE_URL` | Public API base URL |
-| `SMTP_HOST` | SMTP server |
-| `SMTP_PORT` | SMTP port |
-| `SMTP_SECURE` | SMTP secure connection setting |
-| `SMTP_USER` | SMTP username |
-| `SMTP_PASSWORD` | SMTP password |
-| `SMTP_FROM` | Email sender address |
-| `RESEND_API_KEY` | Resend API key |
-| `RESEND_FROM` | Resend sender address |
-| `CLOUDINARY_CLOUD_NAME` | Cloudinary account name |
-| `CLOUDINARY_API_KEY` | Cloudinary API key |
-| `CLOUDINARY_API_SECRET` | Cloudinary API secret |
+| Variable                | Purpose                        |
+| ----------------------- | ------------------------------ |
+| `NODE_ENV`              | Application environment        |
+| `PORT`                  | Server port                    |
+| `DATABASE_URL`          | PostgreSQL connection string   |
+| `JWT_SECRET`            | JWT signing secret             |
+| `JWT_EXPIRES_IN`        | JWT expiration setting         |
+| `CLIENT_ORIGIN`         | Allowed frontend origin        |
+| `API_BASE_URL`          | Public API base URL            |
+| `SMTP_HOST`             | SMTP server                    |
+| `SMTP_PORT`             | SMTP port                      |
+| `SMTP_SECURE`           | SMTP secure connection setting |
+| `SMTP_USER`             | SMTP username                  |
+| `SMTP_PASSWORD`         | SMTP password                  |
+| `SMTP_FROM`             | Email sender address           |
+| `RESEND_API_KEY`        | Resend API key                 |
+| `RESEND_FROM`           | Resend sender address          |
+| `CLOUDINARY_CLOUD_NAME` | Cloudinary account name        |
+| `CLOUDINARY_API_KEY`    | Cloudinary API key             |
+| `CLOUDINARY_API_SECRET` | Cloudinary API secret          |
 
 Email and Cloudinary services require their respective credentials. Without email configuration, email delivery will not work, although the API's non-email operations can still be tested.
 
@@ -452,3 +451,38 @@ The application includes:
 ## License
 
 This project is currently maintained as an academic software engineering project.
+
+## Deployment
+
+The KnowledgeHub API is deployed on Render and uses a hosted PostgreSQL database.
+
+### Live API
+
+Base URL: https://knowledgehub-api-xv81.onrender.com
+
+### Live API Documentation
+
+Swagger UI: https://knowledgehub-api-xv81.onrender.com/api-docs
+
+OpenAPI JSON: https://knowledgehub-api-xv81.onrender.com/openapi.json
+
+### Health Check
+
+https://knowledgehub-api-xv81.onrender.com/health
+
+A successful health check returns:
+
+```json
+{
+  "status": "ok"
+}
+```
+
+### Deployment Platform
+
+- Backend hosting: Render
+- Database: Render PostgreSQL
+- Database migrations: Prisma Migrate
+- Deployment branch: `feature/knowledgehub-final`
+
+Production secrets and database credentials are configured through Render environment variables and are not stored in this repository.
