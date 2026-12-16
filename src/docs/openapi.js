@@ -130,13 +130,36 @@ module.exports = {
       }
     },
     "/users/profile/image": {
-      patch: {
-        tags: ["Users"],
-        summary: "Upload a profile image to Cloudinary",
-        security: [{ bearerAuth: [] }],
-        responses: { 200: response("Profile image updated"), 400: response("Invalid image"), 413: response("Image exceeds 5 MB") }
+  patch: {
+    tags: ["Users"],
+    summary: "Upload a profile image to Cloudinary",
+    security: [{ bearerAuth: [] }],
+    requestBody: {
+      required: true,
+      content: {
+        "multipart/form-data": {
+          schema: {
+            type: "object",
+            required: ["image"],
+            properties: {
+              image: {
+                type: "string",
+                format: "binary",
+                description: "Profile image (JPEG, PNG, or WebP; maximum 5 MB)"
+              }
+            }
+          }
+        }
       }
     },
+    responses: {
+      200: response("Profile image updated"),
+      400: response("Invalid image"),
+      401: response("Authentication required"),
+      413: response("Image exceeds 5 MB")
+    }
+  }
+},
     "/questions": {
       get: {
         tags: ["Questions"],
